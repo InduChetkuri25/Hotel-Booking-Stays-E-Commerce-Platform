@@ -1,0 +1,59 @@
+{
+  "name": "staynest-booking-platform",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server/index.js --dev",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "build": "vite build",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "admin": "node --env-file-if-exists=.env server/admin.js",
+    "backup": "node --env-file-if-exists=.env server/backup.js backup",
+    "restore": "node --env-file-if-exists=.env server/backup.js restore",
+    "build:demo": "vite build --mode public-demo --config vite.demo.config.js && node demo/notices.js",
+    "test:demo": "node tests/public-demo.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@hookform/resolvers": "^7.0.16",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.0",
+    "d3-geo": "^3.1.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.91.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.7",
+    "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.3",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.3",
+    "sql.js": "^1.17.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.3"
+  }
+}

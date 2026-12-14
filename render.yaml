@@ -1,0 +1,37 @@
+# Review the recurring web service, database and storage prices in Render before applying.
+services:
+  - type: web
+    name: staynest-india
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SEED_DEMO
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: staynest-postgres
+          property: connectionString
+      - key: MFA_KEY
+        generateValue: true
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+databases:
+  - name: staynest-postgres
+    databaseName: staynest
+    user: staynest
+    region: singapore
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+    diskSizeGB: 1
+    ipAllowList: []

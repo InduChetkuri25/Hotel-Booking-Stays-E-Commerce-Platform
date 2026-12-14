@@ -1,0 +1,11 @@
+.git
+.env*
+node_modules
+dist
+test-results
+playwright-report
+data
+backups
+*.log
+dist-demo
+demo
