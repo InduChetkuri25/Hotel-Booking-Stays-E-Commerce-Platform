@@ -115,6 +115,16 @@ try {
   console.log(
     "Laptop installation metadata, offline launch, search, meals, views, ratings, comparison and demo booking persistence passed.",
   );
+} catch (error) {
+  if (process.env.GITHUB_ACTIONS) {
+    const reason = String(error.stack || error)
+      .slice(0, 1800)
+      .replaceAll("%", "%25")
+      .replaceAll("\n", "%0A")
+      .replaceAll("\r", "%0D");
+    console.error("::error file=tests/laptop.mjs::" + reason);
+  }
+  throw error;
 } finally {
   await browser.close();
   server.close();

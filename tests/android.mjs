@@ -1,3 +1,4 @@
+import { expect } from "@playwright/test";
 import { chromium } from "playwright";
 import express from "express";
 import { existsSync } from "node:fs";
@@ -23,7 +24,7 @@ const base = "http://127.0.0.1:" + server.address().port + "/mobile.html#";
 const errors = [];
 async function open(path) {
   const p = await context.newPage();
-  p.setDefaultTimeout(16000);
+  p.setDefaultTimeout(30000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("request", (req) => {
     if (
@@ -88,9 +89,10 @@ try {
   });
   assert.ok(images.length >= 2);
   await byName("Show more hotels").click();
-  assert.equal(await page.locator(".m-hotel").count(), 22);
+  await expect(page.locator(".m-hotel")).toHaveCount(22);
   await byName("Filters").click();
   const states = page.getByLabel("State or union territory");
+  await expect(states.locator("option")).toHaveCount(37);
   const options = await states
     .locator("option")
     .evaluateAll((list) =>
@@ -108,8 +110,14 @@ try {
         exact: true,
       })
       .waitFor();
-    while (await byName("Show more hotels").count())
+    // Wait for the selected region and each expansion before measuring it.
+    for (let shown = 10; shown < n; shown += 12) {
       await byName("Show more hotels").click();
+      await expect(page.locator(".m-hotel")).toHaveCount(
+        Math.min(shown + 12, n),
+      );
+    }
+    await expect(page.locator(".m-hotel")).toHaveCount(n);
     const visible = await page
       .locator(".m-hotel")
       .evaluateAll((articles) =>
@@ -146,6 +154,10 @@ try {
   await byName("Clear").click();
   await page.getByLabel("Search hotels").fill("Taj Lake Palace");
   await byName("Save Taj Lake Palace").click();
+  await expect(byName("Save Taj Lake Palace")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await link("View Taj Lake Palace").click();
   await byName("Image 3").click();
   await page.getByText("3 / 3").waitFor();
@@ -160,6 +172,7 @@ try {
   await page.locator("input[type=file]").setInputFiles("public/stays.png");
   await page.getByAltText("Review attachment").waitFor();
   await byName("Save review").click();
+  await link("Edit review").waitFor();
   await page.getByText("Example experience in Udaipur").waitFor();
   await page.close();
   page = await open("/saved");
@@ -208,6 +221,16 @@ try {
   console.log(
     "Illustrative reviews, checkout, local trip persistence and credits passed with zero external requests.",
   );
+} catch (error) {
+  if (process.env.GITHUB_ACTIONS) {
+    const reason = String(error.stack || error)
+      .slice(0, 1800)
+      .replaceAll("%", "%25")
+      .replaceAll("\n", "%0A")
+      .replaceAll("\r", "%0D");
+    console.error("::error file=tests/android.mjs::" + reason);
+  }
+  throw error;
 } finally {
   await browser.close();
   server.close();

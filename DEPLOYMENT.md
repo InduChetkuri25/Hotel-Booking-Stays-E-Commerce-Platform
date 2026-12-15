@@ -37,7 +37,7 @@ npm run test:android
 npm run test:release
 ```
 
-Deploy only the contents of dist-demo, including .nojekyll, to the gh-pages branch. Relative assets and hash routing support the repository path. The test serves the files in a subdirectory and checks navigation, booking, role switching, mobile reload and network isolation.
+Retain existing published, signed APKs and their SHA-256 files at the root of dist-demo before updating Pages. Never include signing credentials or app data. Deploy only the contents of dist-demo, including .nojekyll, to the gh-pages branch. Relative assets and hash routing support the repository path. The test serves the files in a subdirectory and checks navigation, booking, role switching, mobile reload and network isolation.
 
 The installable travel app lives in the `app/` subdirectory and shares the packaged Android interface. The service worker caches a versioned allowlist of static assets in this scope. It requires HTTPS or localhost. New versions take over after previous windows close. Only the local simulator, device reviews and favourites persist across launches. Users can clear them in Profile. The Pages app has no access to server accounts or inventory.
 

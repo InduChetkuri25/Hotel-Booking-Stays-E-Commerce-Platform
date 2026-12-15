@@ -10,6 +10,8 @@ The full server keeps accounts, sessions, new uploads and bookings in SQLite or 
 
 ## Android and laptop app
 
+[Download the Android 1.2 test APK](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/StayNest-v1.2.apk) · [SHA-256](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/StayNest-v1.2.apk.sha256) · [Test results and limits](RELEASE.md)
+
 [Open the travel app](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/app/) in Chrome or Edge and select **Install app** (under **Profile** on narrow screens). After the first complete online load, the directory, illustrations and simulator work offline. Each device or browser has its own private data. This version uses no cloud account. See the [travel app 1.2 release notes](RELEASE.md) for testing and launch requirements.
 
 Open **Plan trip** to compare room, food and transport estimates, divide costs and keep a private checklist. Data from the previous installation is migrated on first use.
