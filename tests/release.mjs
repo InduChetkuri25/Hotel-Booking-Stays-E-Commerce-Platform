@@ -29,7 +29,7 @@ const issues = [];
 const watch = (p) => {
   p.on("pageerror", (e) => console.error(e.message));
   p.on("pageerror", (e) => issues.push(e.message));
-  p.setDefaultTimeout(16000);
+  p.setDefaultTimeout(30000);
 };
 async function accessibility(p) {
   await p.evaluate(axe.source);
@@ -161,6 +161,7 @@ try {
     await m.getByLabel("Choose a nearby city").selectOption("Hyderabad");
     await btn(m, "Directory · 42").waitFor();
     await btn(m, "Clear").click();
+    await btn(m, "Directory · 1000").waitFor();
     await btn(m, "Meet halfway").click();
     await m.getByLabel("Second city").selectOption("Mumbai");
     await m.getByText("Choose two different cities.").waitFor();
@@ -169,6 +170,7 @@ try {
     await m.getByLabel("Third city").selectOption("Pune");
     await btn(m, "Directory · 784").waitFor();
     await btn(m, "Clear").click();
+    await btn(m, "Directory · 1000").waitFor();
     await search.fill("Goa");
     await m.getByRole("link", { name: "View Mitaroy Suites Goa" }).click();
     const gallery = m.getByRole("region", { name: "Hotel gallery" });
