@@ -22,19 +22,36 @@ export async function close() {
 }
 
 function adapter(client) {
+  // All reads within this snapshot share a transaction and a single pg client.
+  // Keep requests ordered when multiple callers await results together.
+  let pending = Promise.resolve();
+  function send(sql, args) {
+    const result = pending.then(() => client.query(sql, args));
+    pending = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
+
   const query = async (sql, ...args) => {
     if (!client) return sqlite.prepare(sql).all(...args);
     let i = 0;
     return (
-      await client.query(
+      await send(
         sql.replaceAll("?", () => "$" + ++i),
         args,
       )
     ).rows;
   };
-  const exec = (sql) => (client ? client.query(sql) : sqlite.exec(sql));
+  const exec = (sql) => (client ? send(sql) : sqlite.exec(sql));
   const one = async (...args) => (await query(...args))[0];
-  return { query, one, exec };
+  return {
+    query,
+    one,
+    exec,
+    production: process.env.NODE_ENV === "production",
+  };
 }
 
 // Use an exclusive SQLite writer or transaction-scoped Postgres lock, including across processes.
@@ -74,7 +91,7 @@ export async function migrate() {
     await db.exec(
       "CREATE TABLE IF NOT EXISTS migrations (version TEXT PRIMARY KEY)",
     );
-    for (const version of ["001", "002", "003"]) {
+    for (const version of ["001", "002", "003", "004"]) {
       if (
         await db.one("SELECT version FROM migrations WHERE version=?", version)
       )

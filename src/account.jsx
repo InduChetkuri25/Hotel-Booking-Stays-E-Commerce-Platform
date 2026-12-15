@@ -11,7 +11,7 @@ import { z } from "zod";
 import { io } from "socket.io-client";
 import { api, useApp, Page, useLoad, Input, Loading, fields, when } from "./ui";
 import { Security, OtherSignIn } from "./security";
-export function Auth() {
+export function Auth({ returnTo }) {
   const [challenge, ask] = useState("");
   const [params] = useSearchParams(),
     nav = useNavigate(),
@@ -47,7 +47,7 @@ export function Auth() {
       return;
     }
     await refresh();
-    nav(loc.state?.next || (role === "OWNER" ? "/manage" : "/"), {
+    nav(returnTo || loc.state?.next || (role === "OWNER" ? "/manage" : "/"), {
       replace: true,
     });
   }
@@ -280,6 +280,42 @@ export function Account({ loyalty }) {
       {import.meta.env.MODE !== "public-demo" && !loyalty && (
         <>
           <h2>Settings</h2>
+          <button
+            className="outline"
+            onClick={() =>
+              run(async () => {
+                await api("/account/sessions/others", {});
+                reload();
+                toast("Signed out on other devices");
+              })
+            }
+          >
+            Sign out on other devices
+          </button>
+          <button
+            className="outline"
+            onClick={() =>
+              run(async () => {
+                const copy = await api("/account/export");
+                const url = URL.createObjectURL(
+                  new Blob([JSON.stringify(copy, null, 2)], {
+                    type: "application/json",
+                  }),
+                );
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "StayNest-account.json";
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+              })
+            }
+          >
+            Download account and trip data
+          </button>
+          <small>
+            Contains your profile, trips, wishlist and reviews. Keep this file
+            private.
+          </small>
           <button
             className="outline"
             onClick={() =>

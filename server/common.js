@@ -40,6 +40,14 @@ export const notify = (db, uid, body) =>
     body,
     now(),
   );
+// Exclude expired evidence in both browsing and checkout, even without a scheduled worker.
+export function publication(db) {
+  return db.production
+    ? " AND p.demo=0 AND EXISTS(SELECT 1 FROM listing_checks c WHERE c.property_id=p.id AND c.reviewed>=?)"
+    : "";
+}
+export const cutoff = () => new Date(Date.now() - 90 * 86400000).toISOString();
+export const freshness = (db) => (db.production ? [cutoff()] : []);
 export const plans = { Starter: 0, Professional: 999, Business: 2499 };
 export async function plan(db, uid) {
   const sub = await db.one(

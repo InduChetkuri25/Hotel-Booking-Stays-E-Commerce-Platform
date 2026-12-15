@@ -1,0 +1,20 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+android {
+    namespace 'com.indu.staynest'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.indu.staynest'
+        minSdk 28
+        targetSdk 36
+        versionCode 3
+        versionName "1.2"
+    }
+    sourceSets.main.assets.srcDirs = ['../../dist-android']
+}
+tasks.register('bundleStayNest', Exec) {
+    workingDir '../..'
+    commandLine 'npm', 'run', 'build:android'
+}
+preBuild.dependsOn bundleStayNest

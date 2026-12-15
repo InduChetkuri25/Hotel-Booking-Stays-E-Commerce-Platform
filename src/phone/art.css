@@ -1,0 +1,26 @@
+.hotel-art {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.5;
+  background: #d8e3d8;
+  width: 100%;
+  isolation: isolate;
+}
+.hotel-art > div {
+  position: absolute;
+  inset: -1.2%;
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+}
+.hotel-art > span {
+  position: absolute;
+  bottom: 12px;
+  left: 13px;
+  border-radius: 7px;
+  font:
+    500 11px/1.5 "DM Sans Variable",
+    sans-serif;
+  color: white;
+  background: #0c211cca;
+  padding: 3px 8px;
+}

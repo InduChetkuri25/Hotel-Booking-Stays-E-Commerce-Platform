@@ -8,11 +8,23 @@ A hotel and accommodation marketplace for India by **CHETKURI INDU**. React, Vit
 
 The full server keeps accounts, sessions, new uploads and bookings in SQLite or PostgreSQL. Email sign-in, verification, password recovery and device sign-out are built in. Optional passkeys, authenticator codes with one-time recovery codes and Google Identity Services are configured in [Deployment](DEPLOYMENT.md).
 
+## Android and laptop app
+
+[Open the travel app](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/app/) in Chrome or Edge and select **Install app** (under **Profile** on narrow screens). After the first complete online load, the directory, illustrations and simulator work offline. Each device or browser has its own private data. This version uses no cloud account. See the [travel app 1.2 release notes](RELEASE.md) for testing and launch requirements.
+
+Open **Plan trip** to compare room, food and transport estimates, divide costs and keep a private checklist. Data from the previous installation is migrated on first use.
+
+Try **Goa → Meals & amenities → Free Wi-Fi → Breakfast included** for a historical directory example. Try **Vizag → Demo stays → Meals & amenities → Sea view** to see fictional reviews, meal plans and checkout. Save two or three directory entries, then open **Saved → Compare saved hotels**.
+
+Run `npm run build:pages`, `npm run test:release`, `npm run test:laptop` and `npm run test:demo` to verify both public builds. The travel app is at `dist-demo/app/`. The other public demo uses temporary per-tab data.
+
+[Android setup and privacy](ANDROID.md) covers the installable mobile app. Run `npm run apk` with the Android SDK installed. Use `npm run test:android` to verify the mobile interface, local reviews, photo attachments and simulated bookings.
+
 ## Public demo
 
 [Open StayNest on GitHub Pages](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/). No sign-in is required. Use the Guest menu to try host and administrator views in your own tab. Simulated trips persist through reloads in the same tab. Choose Reset demo to clear changes. Use fictional details only.
 
-[Browse India](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/#/india) covers 800 hotel directory entries in all 28 states and 8 union territories. Meet halfway compares distances from two cities. The directory offers opt-in Wikimedia photos where attribution and location match. Verify details directly with the hotel.
+[Browse India](https://induchetkuri25.github.io/Hotel-Booking-Stays-E-Commerce-Platform/#/india) covers 1000 hotel directory entries in all 28 states and 8 union territories. Meet halfway compares distances from two cities. The directory offers opt-in Wikimedia photos where attribution and location match. Verify details directly with the hotel.
 
 ## Run locally
 

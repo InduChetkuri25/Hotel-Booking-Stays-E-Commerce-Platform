@@ -30,6 +30,21 @@ const listing = z.object({
   policy: z.enum(["Flexible", "Strict"]),
   arrival: z.iso.time(),
   departure: z.iso.time(),
+  local_id: z.enum(["Unknown", "Accepted", "Not accepted"]).default("Unknown"),
+  couples: z.enum(["Unknown", "Accepted", "Not accepted"]).default("Unknown"),
+  view_name: z
+    .enum([
+      "Unknown",
+      "Sea",
+      "Lake",
+      "Mountain",
+      "Garden",
+      "City",
+      "River",
+      "Forest",
+    ])
+    .default("Unknown"),
+  reference: z.string().trim().max(120).default(""),
   amenities: z.array(str(50)).max(30),
 });
 const roomSchema = z.object({
@@ -64,6 +79,10 @@ export function management(api) {
       ...args,
     )) {
       const p = await details(db, row);
+      p.evidence = await db.one(
+        "SELECT * FROM listing_checks WHERE property_id=?",
+        p.id,
+      );
       for (const r of p.rooms) {
         r.units = await db.query(
           "SELECT * FROM room_units WHERE room_id=? ORDER BY label",
@@ -256,6 +275,17 @@ export function management(api) {
       );
     if (!body.archive) await capacity(db, uid, await plan(db, uid));
     await amenities(db, key, p.amenities);
+    await db.query("DELETE FROM listing_checks WHERE property_id=?", key);
+    if (!body.archive)
+      await db.query(
+        "INSERT INTO listing_checks(property_id,local_id,couples,view_name,reference,submitted) VALUES (?,?,?,?,?,?)",
+        key,
+        p.local_id,
+        p.couples,
+        p.view_name,
+        p.reference,
+        now(),
+      );
     await audit(db, u, status, key);
     return { id: key };
   });
@@ -287,6 +317,10 @@ export function management(api) {
       }
       await db.query(
         "UPDATE properties SET status='PENDING' WHERE id=? AND status!='ARCHIVED'",
+        params.id,
+      );
+      await db.query(
+        "UPDATE listing_checks SET reviewed=NULL, reviewer=NULL WHERE property_id=?",
         params.id,
       );
       await audit(db, u, "IMAGES", params.id);
@@ -434,6 +468,35 @@ export function management(api) {
         "Add rooms before approval",
         409,
       );
+    if (status === "APPROVED" && !p.demo) {
+      const evidence = await db.one(
+        "SELECT reference FROM listing_checks WHERE property_id=?",
+        p.id,
+      );
+      if (db.production || body.reviewed === true) {
+        check(
+          evidence?.reference && body.reviewed === true,
+          "Review the operator evidence and confirm the photo rights, inventory and policies first",
+          409,
+        );
+        check(
+          await db.one(
+            "SELECT id FROM property_images WHERE property_id=?",
+            p.id,
+          ),
+          "Upload a licensed photo before approval",
+          409,
+        );
+        check(p.owner_id !== u.id, "A second reviewer is required");
+        await db.query(
+          "UPDATE listing_checks SET reviewed=?, reviewer=? WHERE property_id=?",
+          now(),
+          u.id,
+          p.id,
+        );
+        await audit(db, u, "LISTING_EVIDENCE_REVIEWED", p.id);
+      }
+    }
     await db.query("UPDATE properties SET status=? WHERE id=?", status, p.id);
     if (p.owner_id) await notify(db, p.owner_id, p.name + " · " + status);
     await audit(db, u, status, p.id);

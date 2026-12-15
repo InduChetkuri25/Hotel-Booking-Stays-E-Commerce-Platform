@@ -1,3 +1,5 @@
+import { FactPanel } from "./amenities";
+import { findHotels } from "./guide";
 import { useState, useEffect, lazy, Suspense } from "react";
 import {
   Link,
@@ -271,12 +273,25 @@ export function Home() {
             ))}
           </div>
         </section>
+        {import.meta.env.MODE === "public-demo" && (
+          <a className="atlas-banner" href="./app/">
+            <MapPin />
+            <div>
+              <h3>Open the StayNest travel app</h3>
+              <span>
+                Compare hotels, check meals and views, and save trips on your
+                laptop or phone.
+              </span>
+            </div>
+            <ArrowRight />
+          </a>
+        )}
         <Link className="atlas-banner" to="/india">
           <MapPin />
           <div>
             <h3>Explore the India hotel directory</h3>
             <span>
-              800 hotels · 28 states & 8 union territories · Find a place
+              1000 hotels · 28 states & 8 union territories · Find a place
               halfway between two cities
             </span>
           </div>
@@ -315,6 +330,68 @@ export function Home() {
     </main>
   );
 }
+function PlaceResults({ term }) {
+  const q = term?.trim() || "";
+  const link = query({ q });
+  const list = findHotels({ q });
+  const portable = import.meta.env.STAYNEST_ANDROID;
+  const demo = import.meta.env.MODE === "public-demo";
+  const title = (
+    <>
+      <MapPin size={17} />
+      {list.length} directory listings · Views, Wi-Fi & meals{" "}
+      <ArrowRight size={16} />
+    </>
+  );
+  return (
+    <div className="place-more">
+      {demo && !portable ? (
+        <a href={"./app/#/?" + link} className="textlink">
+          {title}
+        </a>
+      ) : (
+        <Link className="textlink" to={(portable ? "/?" : "/india?") + link}>
+          {title}
+        </Link>
+      )}
+      {q && list.length > 0 && (
+        <div className="place-links">
+          {list.slice(0, 4).map((h) => {
+            const content = (
+              <>
+                {h.name}
+                <small>
+                  {h.near}
+                  {h.facts?.view ? " · " + h.facts.view + " view" : ""}
+                </small>
+              </>
+            );
+            return demo && !portable ? (
+              <a key={h.id} href={"./app/#/hotel/" + h.id}>
+                {content}
+              </a>
+            ) : (
+              <Link
+                key={h.id}
+                to={
+                  portable ? "/hotel/" + h.id : "/india?" + query({ q: h.name })
+                }
+              >
+                {content}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {q && (
+        <small>
+          Directory listings are separate from bookable stays. Confirm details
+          directly with each hotel.
+        </small>
+      )}
+    </div>
+  );
+}
 export function Results({ likes = false }) {
   const [s, set] = useFilters(),
     { user, t, run, toast } = useApp(),
@@ -329,12 +406,7 @@ export function Results({ likes = false }) {
   return (
     <Page title={likes ? t.saved : s.city || t.results}>
       <SearchBar key={query(s)} initial={s} onSearch={update} />
-      {!likes && (
-        <Link className="textlink" to={"/india?" + query({ q: s.city })}>
-          <MapPin size={17} /> Search the India hotel directory{" "}
-          <ArrowRight size={16} />
-        </Link>
-      )}
+      {!likes && <PlaceResults term={s.city} />}
       <div className="row between">
         <div className="row">
           <button className="outline" onClick={() => toggle(!filter)}>
@@ -376,6 +448,24 @@ export function Results({ likes = false }) {
             kind: ["Property type", kinds],
             amenity: ["Amenity", comforts],
             policy: ["Cancellation", ["Flexible", "Strict"]],
+            ...(import.meta.env.MODE !== "public-demo"
+              ? {
+                  localId: ["Local ID", ["Accepted"]],
+                  couples: ["Unmarried couples", ["Accepted"]],
+                  view: [
+                    "Room view",
+                    [
+                      "Sea",
+                      "Lake",
+                      "Mountain",
+                      "Garden",
+                      "City",
+                      "River",
+                      "Forest",
+                    ],
+                  ],
+                }
+              : {}),
             accessible: ["Step-free access", [[1, "Required"]]],
             rating: ["Minimum rating", [1, 2, 3, 4, 5]],
           }).map(([k, [label, options]]) => (
@@ -450,15 +540,25 @@ export function Results({ likes = false }) {
           />
           {data.count > 6 && (
             <div className="row">
-              {Array.from({ length: Math.ceil(data.count / 6) }, (_, i) => (
-                <button
-                  className="outline"
-                  key={i}
-                  onClick={() => update({ page: i + 1 })}
-                >
-                  {i + 1}
-                </button>
-              ))}
+              {Array.from({ length: Math.ceil(data.count / 6) }, (_, i) => i)
+                .filter(
+                  (i) =>
+                    i === 0 ||
+                    i === Math.ceil(data.count / 6) - 1 ||
+                    Math.abs(i + 1 - Number(s.page || 1)) <= 2,
+                )
+                .map((i) => (
+                  <button
+                    className="outline"
+                    key={i}
+                    aria-current={
+                      Number(s.page || 1) === i + 1 ? "page" : undefined
+                    }
+                    onClick={() => update({ page: i + 1 })}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
             </div>
           )}
         </>
@@ -475,6 +575,9 @@ export function Results({ likes = false }) {
 function Calendar({ room, select }) {
   const [start, set] = useState(today()),
     [data, , error] = useLoad("/calendar/" + room + "?start=" + start);
+  const cheapest = data
+    ?.filter((n) => n.available)
+    .sort((a, b) => a.rate - b.rate)[0];
   return (
     <details>
       <summary>Availability calendar</summary>
@@ -493,6 +596,12 @@ function Calendar({ room, select }) {
           Next →
         </button>
       </div>
+      {cheapest && (
+        <button className="textlink" onClick={() => select(cheapest.day)}>
+          Lowest available night · {when(cheapest.day)} · ₹{cheapest.rate}{" "}
+          before fees
+        </button>
+      )}
       {data ? (
         <div className="calendar">
           {data.map((n) => (
@@ -513,7 +622,7 @@ function Calendar({ room, select }) {
     </details>
   );
 }
-export function Details() {
+export function Details({ children }) {
   const { id } = useParams(),
     [s, set] = useFilters(),
     nav = useNavigate(),
@@ -561,18 +670,21 @@ export function Details() {
         </div>
       </div>
       <p>{p.description}</p>
-      <div className="row">
-        {p.amenities.map((a) => (
-          <span className="badge" key={a}>
-            <Check size={15} />
-            {a}
-          </span>
-        ))}
-        {p.accessible ? "Step-free access" : "Step-free access not confirmed"}
-      </div>
+      {p.facts && <FactPanel facts={p.facts} sampleScore={p.sampleScore} />}
+      {!p.facts && (
+        <div className="row">
+          {p.amenities.map((a) => (
+            <span className="badge" key={a}>
+              <Check size={15} />
+              {a}
+            </span>
+          ))}
+          {p.accessible ? "Step-free access" : "Step-free access not confirmed"}
+        </div>
+      )}
       <p>
         {t.start} {p.arrival} · {t.end} {p.departure} IST · {p.policy} ·{" "}
-        {policy(p.policy)}
+        {policy(p.policy, s.start)}
       </p>
       <div className="row">
         <Link
@@ -582,6 +694,21 @@ export function Details() {
           {p.demo ? "Contact support" : "Message host"}
         </Link>
       </div>
+      {p.terms && (
+        <section className="panel stack">
+          <h3>Guest policies</h3>
+          <p>
+            Local ID · {p.terms.local_id} · Unmarried couples ·{" "}
+            {p.terms.couples}
+          </p>
+          <p>
+            Room view · {p.terms.view_name} · Ask which room categories apply.
+          </p>
+          <small>
+            Partner information reviewed {p.terms.reviewed.slice(0, 10)}
+          </small>
+        </section>
+      )}
       <h2>Choose a room</h2>
       <SearchBar
         key={query(s)}
@@ -621,7 +748,30 @@ export function Details() {
           />
         </section>
       ))}
+      {children}
       <h2>Reviews {p.rating > 0 && "· " + p.rating + " / 5"}</h2>
+      {!!p.reviews.length && (
+        <div className="panel stack">
+          <h3>{p.reviews.length} completed simulated stay reviews</h3>
+          {["cleanliness", "service", "value_rating"].map((field, i) => {
+            const score =
+              p.reviews.reduce((sum, r) => sum + r[field], 0) /
+              p.reviews.length;
+            return (
+              <div key={field} className="row between">
+                {["Cleanliness", "Service", "Value"][i]}{" "}
+                <meter
+                  min="0"
+                  max="5"
+                  value={score}
+                  aria-label={["Cleanliness", "Service", "Value"][i]}
+                />{" "}
+                <strong>{score.toFixed(1)}/5</strong>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {p.reviews.length ? (
         p.reviews.map((r) => (
           <article className="panel" key={r.reservation_id}>

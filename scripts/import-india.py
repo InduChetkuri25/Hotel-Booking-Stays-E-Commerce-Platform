@@ -94,6 +94,12 @@ def main(path):
         for region in available[:800-len(records)]:
             records.append(buckets[region].pop(0))
     records.sort(key=lambda h: preferred.index(h["id"]) if h["id"] in preferred else 99)
+    # Manually reviewed facts from the 2016 Wikivoyage export. Keep the
+    # original 800 IDs and order intact for existing bookmarks and galleries.
+    for item in json.loads(Path(__file__).with_name("india-wikivoyage.json").read_text(encoding="utf-8")):
+        item["id"] = "wv-" + item["region"] + "-" + normalize(item["name"])
+        records.append(item)
+    assert len(records) == 1000
     assert {x["region"] for x in records} == set(states)
     assert len(set(x["id"] for x in records))==len(records)
     Path("src/india.json").write_text(json.dumps(dict(regions=states,hotels=records),ensure_ascii=False,indent=1)+"\n", encoding="utf-8")

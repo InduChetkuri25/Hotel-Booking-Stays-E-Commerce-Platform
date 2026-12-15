@@ -146,7 +146,7 @@ test("India directory supports all regions, two-city planning and shareable filt
 }) => {
   await page.goto("/india");
   await expect(
-    page.getByRole("heading", { name: "800 listings" }),
+    page.getByRole("heading", { name: "1000 listings" }),
   ).toBeVisible();
   const state = page.getByLabel("State or union territory");
   await expect(state.locator("option")).toHaveCount(37);

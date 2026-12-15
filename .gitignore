@@ -7,3 +7,16 @@ playwright-report/
 *.log
 backups/
 dist-demo/
+dist-android/
+android/**/build/
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks
+*.p12
+*.apk
+*.apksig
+*.idsig
+
+.staynest-media/
+*.aab

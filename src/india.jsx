@@ -1,3 +1,6 @@
+import { FactFilters, FactTags } from "./amenities";
+import { nearMe } from "./places";
+import { findHotels } from "./guide";
 import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -12,40 +15,8 @@ import {
 import { Page, Input, useApp } from "./ui";
 import { regions, hotels } from "./india.json";
 import { km, photos } from "./commons";
-const cities = {
-  Agra: [27.18, 78.02],
-  Ahmedabad: [23.02, 72.57],
-  Bengaluru: [12.97, 77.59],
-  Bhopal: [23.26, 77.41],
-  Bhubaneswar: [20.3, 85.82],
-  Chandigarh: [30.73, 76.78],
-  Chennai: [13.08, 80.27],
-  Delhi: [28.61, 77.21],
-  Goa: [15.49, 73.83],
-  Guwahati: [26.14, 91.74],
-  Hyderabad: [17.39, 78.49],
-  Jaipur: [26.91, 75.79],
-  Kochi: [9.93, 76.27],
-  Kolkata: [22.57, 88.36],
-  Lucknow: [26.85, 80.95],
-  Mumbai: [19.08, 72.88],
-  Nagpur: [21.15, 79.09],
-  Patna: [25.59, 85.14],
-  Pune: [18.52, 73.86],
-  Srinagar: [34.08, 74.8],
-  Varanasi: [25.32, 82.97],
-  Visakhapatnam: [17.69, 83.22],
-};
-const sorted = Object.entries(regions).sort((a, b) => a[1].localeCompare(b[1]));
-const tally = Object.groupBy(hotels, (h) => h.region);
-const clean = (s) =>
-  s
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .replace("bangalore", "bengaluru")
-    .replace("bombay", "mumbai")
-    .replace("madras", "chennai");
+import { cities, clean, sorted, tally } from "./regions.js";
+import { HotelArt } from "./phone/art";
 function Picture({ photo, hotel: h }) {
   const [broken, fail] = useState(false);
   return photo && !broken ? (
@@ -68,10 +39,14 @@ function Picture({ photo, hotel: h }) {
       </figcaption>
     </figure>
   ) : (
-    <div className="atlas-strip">
-      <Hotel size={19} />
-      {regions[h.region]}
-    </div>
+    <>
+      {" "}
+      <HotelArt hotel={h} />{" "}
+      <div className="atlas-strip">
+        <Hotel size={19} />
+        {regions[h.region]}
+      </div>
+    </>
   );
 }
 const perPage = 12;
@@ -95,13 +70,8 @@ export default function India() {
     set(next, { replace: true, preventScrollReset: true });
   }
   const matches = useMemo(() => {
-    const found = hotels.filter(
-      (h) =>
-        (!region || h.region === region) &&
-        clean([h.name, h.near, regions[h.region]].join(" ")).includes(
-          clean(term),
-        ),
-    );
+    if (halfway && A === B) return [];
+    const found = findHotels(Object.fromEntries(params));
     return halfway
       ? found
           .filter((h) => h.point)
@@ -111,7 +81,7 @@ export default function India() {
           }))
           .sort((a, b) => Math.max(...a.d) - Math.max(...b.d))
       : found;
-  }, [region, term, halfway, A, B]);
+  }, [params, halfway, A, B]);
   const count = Math.ceil(matches.length / perPage);
   const page = Math.max(1, Math.min(count, parseInt(params.get("page")) || 1));
   const list = useMemo(
@@ -171,6 +141,15 @@ export default function India() {
           public records can be outdated. Check with each hotel for current
           details, rates and availability.
         </p>
+        {import.meta.env.MODE === "public-demo" && (
+          <a className="textlink" href={"./app/#/?" + params.toString()}>
+            Open travel app with these filters <ArrowRight size={16} />
+          </a>
+        )}
+        <details>
+          <summary>Views, meals & amenities</summary>
+          <FactFilters params={params} update={update} />
+        </details>
         <div className="atlas-filters">
           <Input
             type="search"
@@ -178,7 +157,7 @@ export default function India() {
             value={term}
             label="Hotel or place"
             placeholder="Try Mumbai or Taj"
-            onChange={(e) => update({ q: e.target.value })}
+            onChange={(e) => update({ q: e.target.value, nearby: "" })}
           />
           <Input
             label="State or union territory"
@@ -206,6 +185,17 @@ export default function India() {
             <Route size={19} /> Meet halfway
           </button>
         </div>
+        {nearMe(term) && (
+          <Input
+            label="Choose a nearby city"
+            options={[
+              ["", "Select your location"],
+              ...Object.keys(cities).sort(),
+            ]}
+            value=""
+            onChange={(e) => update({ q: e.target.value, nearby: "1" })}
+          />
+        )}
         {halfway && (
           <>
             <div className="atlas-filters">
@@ -259,6 +249,7 @@ export default function India() {
                 <MapPin size={15} />
                 {h.near ? (h.point ? "Near " : "") + h.near : regions[h.region]}
               </p>
+              <FactTags facts={h.facts} />
               {h.d && (
                 <div className="balance">
                   {[A, B].map((c, i) => (

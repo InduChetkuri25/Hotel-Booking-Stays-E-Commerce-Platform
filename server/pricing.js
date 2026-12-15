@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { id, now, later } from "./db.js";
-import { date, integer, str, days, today, add, check } from "./common.js";
+import {
+  publication,
+  freshness,
+  date,
+  integer,
+  str,
+  days,
+  today,
+  add,
+  check,
+} from "./common.js";
 
 export const stay = z.object({
   start: date,
@@ -114,14 +124,7 @@ export async function inventory(db, room, s, exclude = "") {
     now(),
   );
 }
-export async function price(db, room, s) {
-  const dates = days(s.start, s.end);
-  const rates = await db.query(
-    "SELECT * FROM rate_calendars WHERE room_id=? AND day>=? AND day<?",
-    room.id,
-    s.start,
-    s.end,
-  );
+export function roomCost(room, s, dates, rates) {
   const nights = dates.map((day) => {
     const special = rates.find((r) => r.day === day);
     const weekend = [0, 6].includes(new Date(day).getUTCDay());
@@ -136,6 +139,17 @@ export async function price(db, room, s) {
     Math.max(0, s.adults + s.children - 2 * s.rooms) *
     room.extra *
     nights.length;
+  return { nights, base, extra };
+}
+export async function price(db, room, s) {
+  const dates = days(s.start, s.end);
+  const rates = await db.query(
+    "SELECT * FROM rate_calendars WHERE room_id=? AND day>=? AND day<?",
+    room.id,
+    s.start,
+    s.end,
+  );
+  const { nights, base, extra } = roomCost(room, s, dates, rates);
   const offer =
     s.promo &&
     (await db.one(
@@ -178,8 +192,10 @@ export async function quote(db, u, body, existing) {
   days(s.start, s.end);
   const room = check(
     await db.one(
-      "SELECT r.*,p.policy FROM room_types r JOIN properties p ON p.id=r.property_id WHERE r.id=? AND p.status='APPROVED'",
+      "SELECT r.*,p.policy FROM room_types r JOIN properties p ON p.id=r.property_id WHERE r.id=? AND p.status='APPROVED'" +
+        publication(db),
       str().parse(body.room),
+      ...freshness(db),
     ),
     "Room unavailable",
     404,

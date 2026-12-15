@@ -75,7 +75,7 @@ try {
   await page.reload();
   await page.getByText("Casa Maré", { exact: false }).first().waitFor();
   await page.goto(url + "#/india");
-  await page.getByText("800 listings").waitFor();
+  await page.getByText("1000 listings").waitFor();
   await page.getByRole("button", { name: "Meet halfway" }).click();
   await page
     .getByText(/Mumbai · .+ km/)

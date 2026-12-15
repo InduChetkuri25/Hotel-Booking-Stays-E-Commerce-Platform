@@ -96,6 +96,45 @@ function Property({ p, save }) {
           defaultValue={p?.policy}
         />
         <Input
+          label="Local ID"
+          name="local_id"
+          options={["Unknown", "Accepted", "Not accepted"]}
+          defaultValue={p?.evidence?.local_id}
+        />
+        <Input
+          label="Unmarried couples"
+          name="couples"
+          options={["Unknown", "Accepted", "Not accepted"]}
+          defaultValue={p?.evidence?.couples}
+        />
+        <Input
+          label="Room view"
+          name="view_name"
+          options={[
+            "Unknown",
+            "Sea",
+            "Lake",
+            "Mountain",
+            "Garden",
+            "City",
+            "River",
+            "Forest",
+          ]}
+          defaultValue={p?.evidence?.view_name}
+        />
+        <Input
+          label="Partner evidence reference"
+          name="reference"
+          defaultValue={p?.evidence?.reference}
+          required={false}
+          maxLength={120}
+          placeholder="Internal reference only"
+        />
+        <small>
+          Reference the authorised inventory, photo licences and dated terms.
+          Keep personal documents outside StayNest.
+        </small>
+        <Input
           name="accessible"
           label="Step-free access"
           options={[
@@ -504,15 +543,36 @@ export default function Manage() {
                   <img key={i.id} src={i.url} width="130" alt={p.name} />
                 ))}
               </div>
+              {p.evidence && (
+                <p>
+                  Reference · {p.evidence.reference || "Missing"} · Local ID{" "}
+                  {p.evidence.local_id} · Unmarried couples {p.evidence.couples}{" "}
+                  · View {p.evidence.view_name} · Last reviewed{" "}
+                  {p.evidence.reviewed?.slice(0, 10) || "Pending"}
+                </p>
+              )}
               {p.status !== "ARCHIVED" && (
                 <button
                   className="outline"
-                  onClick={() =>
+                  onClick={() => {
+                    const approving = p.status !== "APPROVED";
+                    const reviewed = !!(
+                      approving &&
+                      !p.demo &&
+                      p.evidence?.reference
+                    );
+                    if (
+                      reviewed &&
+                      !confirm(
+                        "Have you checked property authority, room inventory, licensed photos and current guest terms? Approval is valid for 90 days.",
+                      )
+                    )
+                      return;
                     save("/admin/properties/" + p.id, {
-                      status:
-                        p.status === "APPROVED" ? "SUSPENDED" : "APPROVED",
-                    })
-                  }
+                      reviewed,
+                      status: approving ? "APPROVED" : "SUSPENDED",
+                    });
+                  }}
                 >
                   {p.status === "APPROVED" ? "Suspend" : "Approve"}
                 </button>

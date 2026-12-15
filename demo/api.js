@@ -1,5 +1,7 @@
+import { tripsKey, withDeviceLock, updateDevice } from "../src/deviceStore.js";
 import init from "sql.js";
 import wasm from "sql.js/dist/sql-wasm-browser.wasm?url";
+import checks from "../server/migrations/004.sql?raw";
 import schema from "../server/migrations/001.sql?raw";
 import upgrades from "../server/migrations/002.sql?raw";
 import { seed } from "../server/seed.js";
@@ -11,19 +13,27 @@ import { community } from "../server/community.js";
 import { now } from "./db.js";
 
 const roles = { CUSTOMER: "Guest", OWNER: "Host", ADMIN: "Admin" };
-const storageKey = "staynest.demo.3";
-const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null");
-let active = saved?.role || "CUSTOMER";
-function persist(sqlite) {
+const android = import.meta.env.STAYNEST_ANDROID;
+const storageKey = android ? tripsKey : "staynest.demo.3";
+const storage = android ? localStorage : sessionStorage;
+let active = "CUSTOMER";
+let snapshot;
+let instance;
+async function persist(sqlite) {
   const bytes = sqlite.export();
   sqlite.run("PRAGMA foreign_keys=ON");
   let raw = "";
   for (let i = 0; i < bytes.length; i += 16384)
     raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
-  sessionStorage.setItem(
-    storageKey,
-    JSON.stringify({ role: active, db: btoa(raw) }),
-  );
+  const encoded = JSON.stringify({ role: active, db: btoa(raw) });
+  if (android) {
+    await updateDevice(storageKey, (current) => {
+      if (current !== snapshot)
+        throw Error("Another window changed this trip. Reload and try again.");
+      return encoded;
+    });
+  } else storage.setItem(storageKey, encoded);
+  snapshot = encoded;
 }
 const routes = new Map();
 function register(method, path, fn) {
@@ -65,7 +75,9 @@ register("post", "/account", async (db, u, { body }) => {
   );
 });
 
-async function open() {
+async function open(raw) {
+  const saved = raw ? JSON.parse(raw) : null;
+  active = saved?.role || "CUSTOMER";
   const SQL = await init({ locateFile: () => wasm });
   const sqlite = new SQL.Database(
     saved
@@ -86,9 +98,13 @@ async function open() {
     }
   };
   const db = { query, one: async (...args) => (await query(...args))[0] };
-  if (saved) return { db, sqlite };
+  if (saved) {
+    sqlite.run(checks);
+    return { db, sqlite };
+  }
   sqlite.run(schema);
   sqlite.run(upgrades);
+  sqlite.run(checks);
   for (const [role, name] of Object.entries(roles)) {
     await query(
       "INSERT INTO users (id,email,name,password,role,verified,created) VALUES (?,?,?,'',?,1,?)",
@@ -105,10 +121,26 @@ async function open() {
   return { db, sqlite };
 }
 
-// Save only this browser tab’s fictional records. No users, sessions, uploads or bookings leave this tab.
-const instance = open();
+// A tab may have been asleep since another tab wrote or reset the database.
+// Reopen the latest committed version *inside* the lock before every request.
+async function latest() {
+  const raw = android
+    ? await updateDevice(storageKey)
+    : storage.getItem(storageKey);
+  if (instance && raw === snapshot) return instance;
+  instance?.sqlite.close();
+  instance = null;
+  const state = await open(raw);
+  if (android) {
+    const { setupSamples } = await import("./scenarios.js");
+    await setupSamples(state.db, state.sqlite);
+  }
+  snapshot = raw;
+  instance = state;
+  return instance;
+}
 async function dispatch(path, body) {
-  const { db, sqlite } = await instance;
+  const { db, sqlite } = await latest();
   const target = new URL(path, location.origin);
   const method = body ? "post" : "get";
   const args = target.pathname.split("/");
@@ -147,10 +179,17 @@ async function dispatch(path, body) {
     sqlite.run("COMMIT");
     if (body) {
       try {
-        persist(sqlite);
-      } catch {
+        await persist(sqlite);
+      } catch (e) {
+        // A failed local write must never leak into a later successful save.
+        instance = null;
+        sqlite.close();
         throw Object.assign(
-          Error("Browser storage full. This change will be lost on refresh."),
+          Error(
+            e.name === "QuotaExceededError"
+              ? "Storage full. No change saved."
+              : e.message,
+          ),
           { committed: true },
         );
       }
@@ -164,7 +203,9 @@ async function dispatch(path, body) {
 }
 let queue = Promise.resolve();
 export function demoRequest(path, body) {
-  const result = queue.then(() => dispatch(path, body));
+  const result = queue.then(() =>
+    android ? withDeviceLock(() => dispatch(path, body)) : dispatch(path, body),
+  );
   queue = result.catch(() => {});
   return result;
 }

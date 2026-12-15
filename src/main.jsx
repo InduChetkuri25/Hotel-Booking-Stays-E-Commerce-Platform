@@ -277,6 +277,11 @@ function App() {
         </div>
       )}
       <Header />
+      {user?.needsMfa && (
+        <Link className="verify-note" to="/profile">
+          Enable an authenticator in Profile for staff access →
+        </Link>
+      )}
       {user && !user.verified && !demo && (
         <Link className="verify-note" to="/profile">
           Check your email and enter your verification code in Profile →
@@ -321,6 +326,11 @@ function App() {
         </button>
       )}
       <footer>
+        {!demo && (
+          <a href="/mobile.html" className="textlink">
+            Open travel app
+          </a>
+        )}
         <div className="wrap row between">
           <Brand />
           <Link to="/messages">Help & support</Link>

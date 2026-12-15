@@ -8,4 +8,11 @@ data
 backups
 *.log
 dist-demo
-demo
+demo/*
+!demo/notices.js
+dist-android
+android
+*.apk
+
+.staynest-media
+*.aab

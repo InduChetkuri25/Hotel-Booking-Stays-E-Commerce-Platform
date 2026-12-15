@@ -9,12 +9,13 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
+    # Approval-only staging. No sample inventory or real charges.
     autoDeployTrigger: "off"
     envVars:
       - key: NODE_ENV
         value: production
       - key: SEED_DEMO
-        value: "true"
+        value: "false"
       - key: DATABASE_URL
         fromDatabase:
           name: staynest-postgres

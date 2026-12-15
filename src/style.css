@@ -208,7 +208,7 @@ nav .active:after {
   background:
     linear-gradient(90deg, #021e18a8, #071b144a 52%, #081b120a 80%),
     linear-gradient(0deg, #06241d55, transparent 55%),
-    url("/munnar.png") center center/cover;
+    url("/munnar.webp") center center/cover;
   color: white;
 }
 .hero > .wrap {
@@ -1124,4 +1124,36 @@ footer .brand {
   background: #ffefca;
   color: #654716;
   font-weight: 600;
+}
+.stay .m-terms {
+  font-size: 13px;
+  line-height: 1.4;
+  margin-block: 10px;
+  color: #365449;
+}
+@media print {
+  .print-action,
+  nav,
+  header,
+  footer,
+  button,
+  .m-top,
+  .m-tabs,
+  .toast,
+  form,
+  .textlink,
+  details {
+    display: none !important;
+  }
+  .columns {
+    display: block;
+  }
+  .panel {
+    break-inside: avoid;
+  }
+  body,
+  .phone {
+    background: white;
+    color: black;
+  }
 }

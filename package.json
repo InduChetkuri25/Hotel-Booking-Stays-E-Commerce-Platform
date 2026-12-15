@@ -9,14 +9,20 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env server/index.js --dev",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "build": "vite build",
+    "build": "vite build && node demo/notices.js dist",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",
     "admin": "node --env-file-if-exists=.env server/admin.js",
     "backup": "node --env-file-if-exists=.env server/backup.js backup",
     "restore": "node --env-file-if-exists=.env server/backup.js restore",
     "build:demo": "vite build --mode public-demo --config vite.demo.config.js && node demo/notices.js",
-    "test:demo": "node tests/public-demo.mjs"
+    "test:demo": "node tests/public-demo.mjs",
+    "build:android": "vite build --mode public-demo --config vite.android.config.js && node demo/notices.js dist-android",
+    "apk": "npm run build:android && bash android/build-apk.sh",
+    "test:android": "node tests/android.mjs",
+    "build:pages": "npm run build:demo && npm run build:android && node scripts/laptop.mjs",
+    "test:laptop": "node tests/laptop.mjs",
+    "test:release": "node tests/release.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
@@ -51,6 +57,7 @@
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.11.1",
     "prettier": "^3.10.3",
     "sql.js": "^1.17.0",
     "tailwindcss": "^4.3.5",

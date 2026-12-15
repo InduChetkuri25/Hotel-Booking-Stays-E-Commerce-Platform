@@ -1,3 +1,4 @@
+import { FactTags } from "./amenities";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Heart, MapPin, Star, House } from "lucide-react";
@@ -48,15 +49,28 @@ export const kinds = [
 export const comforts = [
   "Wi-Fi",
   "Breakfast",
+  "Lunch",
+  "Dinner",
   "Pool",
   "Garden",
   "Air conditioning",
   "Parking",
 ];
-export const policy = (p) =>
-  p === "Flexible"
+export function policy(p, arrival) {
+  if (p === "Flexible" && arrival && Number.isFinite(Date.parse(arrival))) {
+    const deadline = add(arrival, -2);
+    if (arrival < today()) return "Cancellation window closed.";
+    if (deadline < today()) return "50% refund through arrival day (IST).";
+    return (
+      "Full refund through " +
+      deadline +
+      " at 23:59 IST, then 50% through arrival day."
+    );
+  }
+  return p === "Flexible"
     ? "Full refund 2+ days before arrival, 50% after that through arrival day."
     : "Non-refundable. No changes.";
+}
 export async function api(path, body) {
   if (import.meta.env.MODE === "public-demo") {
     const { demoRequest } = await import("../demo/api.js");
@@ -126,7 +140,7 @@ export function Photo({ index, place = false, url, className = "", label }) {
           "url(" +
           import.meta.env.BASE_URL +
           (place ? "places" : "stays") +
-          ".png)",
+          ".webp)",
         backgroundSize: place ? "300% 200%" : "300% 300%",
         backgroundPosition:
           (index % 3) * 50 +
@@ -172,6 +186,12 @@ export function Cards({ items, search }) {
                 <MapPin size={15} />
                 {p.city} · {p.kind}
               </small>
+              {!p.rating && p.sampleScore && (
+                <small>
+                  <Star size={15} fill="#d99a31" color="#d99a31" />
+                  {p.sampleScore}/5 · Sample
+                </small>
+              )}
               {p.rating > 0 && (
                 <small>
                   <Star size={15} />
@@ -180,6 +200,8 @@ export function Cards({ items, search }) {
               )}
             </div>
             <h3>{p.name}</h3>
+            {p.facts && <FactTags facts={p.facts} sample />}
+            <p className="m-terms">{policy(p.policy, search?.start)}</p>
             <b>{money(p.nightly)}</b> <span className="muted">/ {t.night}</span>
           </Link>
           <Like p={p} />

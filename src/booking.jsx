@@ -29,6 +29,15 @@ export function Checkout() {
   const [price, set] = useState(),
     [error, fail] = useState(""),
     [busy, lock] = useState(false);
+  const [trips] = useLoad("/trips");
+  const overlap = trips?.find(
+    (r) =>
+      ["CONFIRMED", "CHECKED_IN"].includes(r.state) &&
+      r.start_day < s.end &&
+      r.end_day > s.start,
+  );
+  const [confirmed, confirmOverlap] = useState("");
+  const conflict = overlap && confirmed !== overlap.id + s.start + s.end;
   const [p] = useLoad("/properties/" + s.property + "?" + params);
   useEffect(() => {
     let active = true;
@@ -60,7 +69,7 @@ export function Checkout() {
           {p?.demo ? "Demonstration property · " : ""}Simulated checkout only.
           No real reservation or charge.
         </p>
-        <p>{p && policy(p.policy)}</p>
+        <p>{p && policy(p.policy, s.start)}</p>
         <form
           className="gridform"
           onSubmit={(e) => {
@@ -80,7 +89,31 @@ export function Checkout() {
           <button className="outline">Apply</button>
         </form>
         {price ? <Price price={price} /> : <Loading error={error} />}
-        <button disabled={!price || busy} className="primary" onClick={reserve}>
+        {overlap && (
+          <div className="notice">
+            <p>
+              Dates overlap with {overlap.property} · {overlap.start_day} –{" "}
+              {overlap.end_day}.
+            </p>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={!conflict}
+                onChange={(e) =>
+                  confirmOverlap(
+                    e.target.checked ? overlap.id + s.start + s.end : "",
+                  )
+                }
+              />
+              I need another stay for these dates
+            </label>
+          </div>
+        )}
+        <button
+          disabled={!price || busy || conflict}
+          className="primary"
+          onClick={reserve}
+        >
           Hold rooms & continue
         </button>
         <small>Rooms will be held for 10 minutes.</small>
@@ -337,9 +370,22 @@ export function Booking() {
           <p>
             {r.start_day} – {r.end_day} · {r.city}
           </p>
-          <p>{policy(r.policy)}</p>
+          <p>{policy(r.policy, r.start_day)}</p>
           <Price price={r.price} />
           <small>Booking ID · {id}</small>
+          {!pending && (
+            <div className="print-action">
+              {navigator.userAgent.includes("StayNestAndroid/") ? (
+                <a className="outline" href="staynest-print://receipt">
+                  Print or save PDF
+                </a>
+              ) : (
+                <button className="outline" onClick={() => window.print()}>
+                  Print or save PDF
+                </button>
+              )}
+            </div>
+          )}
           <div className="row">
             {r.invoices.map((i) => (
               <Document key={i.id} r={r} invoice={i} />

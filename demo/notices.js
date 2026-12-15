@@ -30,5 +30,6 @@ const notices = modules.map((name) => {
   if (!file) throw Error("Missing license for " + name);
   return name + "\n" + readFileSync(root + "/" + file, "utf8");
 });
-writeFileSync("dist-demo/NOTICE.txt", notices.join("\n\n"));
-writeFileSync("dist-demo/.nojekyll", "");
+const output = process.argv[2] || "dist-demo";
+writeFileSync(output + "/NOTICE.txt", notices.join("\n\n"));
+if (output === "dist-demo") writeFileSync("dist-demo/.nojekyll", "");

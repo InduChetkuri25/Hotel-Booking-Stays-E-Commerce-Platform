@@ -22,5 +22,9 @@ export default {
     "process.env.LOYALTY_DAYS": "undefined",
     "process.env.LOYALTY_PERCENT": "undefined",
   },
-  build: { ...config.build, outDir: "../dist-demo" },
+  build: {
+    ...config.build,
+    rolldownOptions: { input: resolve("src/index.html") },
+    outDir: "../dist-demo",
+  },
 };

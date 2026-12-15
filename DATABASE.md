@@ -5,7 +5,7 @@ Node's SQLite driver opens DATA_DIR/stay.db in WAL mode by default. DATABASE_URL
 | Domain | Tables |
 | --- | --- |
 | Accounts | users, roles, sessions, tokens, team_invites, passkeys, google_accounts, authenticators, recovery_codes, auth_challenges |
-| Listings | properties, property_images, image_files, amenities, property_amenities, room_types, room_units |
+| Listings | properties, listing_checks, property_images, image_files, amenities, property_amenities, room_types, room_units |
 | Inventory | inventory_blocks, rate_calendars, inventory_holds, room_nights |
 | Orders | reservations, reservation_rooms, guests, payments, refunds, invoices |
 | Discovery | promotions, wishlists, saved_searches, reviews |
@@ -46,3 +46,15 @@ docker compose exec -T db psql -U staynest -d restored -v ON_ERROR_STOP=1 -c 'DE
 ```
 
 Create the parent backups directory first if absent. Use an isolated app with DATABASE_URL pointed at the new database and a separate image volume containing the restored images. Check row counts, files and functional requests before cutover. Never overwrite the live database during a recovery test. Encrypt snapshots, restrict access and apply the same deletion and retention rules as live storage.
+
+
+### Isolated PostgreSQL recovery
+
+Migration 004 adds private listing review references, guest policies, review dates and indexes. The backup helper requires PostgreSQL 17 client tools, sha256sum and a private directory. Use a trusted machine on the database network with libpq connection settings and protected credentials. Specify the database name in PGDATABASE. Do not pass passwords on the command line. Set a private, encrypted TMPDIR with enough room to extract the archive.
+
+```sh
+PGDATABASE=staynest sh scripts/postgres-backup.sh backup backups/snapshot-01
+PGDATABASE=staynest_rehearsal sh scripts/postgres-backup.sh restore backups/snapshot-01
+```
+
+Create the new, empty rehearsal database in advance. The helper copies the public schema, including WebP uploads. It omits session, email token and pending challenge rows. It checks the snapshot checksum, refuses an occupied target and restores in a transaction that also removes pending authenticator enrollments. The checksum detects corruption. Only restore trusted backups. Protect the MFA encryption key separately and preserve any legacy file uploads.

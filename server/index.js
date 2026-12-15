@@ -60,6 +60,7 @@ app.use(
             "img-src": [
               "'self'",
               "data:",
+              "blob:",
               "https://upload.wikimedia.org",
               ...google,
             ],
@@ -108,6 +109,23 @@ function api(method, path, fn, open = false, image = false) {
     const result = await tx(async (db) => {
       const user = await current(db, req);
       check(open || user, "Sign in to continue", 401);
+      if (
+        db.production &&
+        user &&
+        user.role !== "CUSTOMER" &&
+        !open &&
+        !path.startsWith("/auth/") &&
+        !path.startsWith("/account")
+      ) {
+        check(user.verified, "Verify your email in Profile first");
+        check(
+          await db.one(
+            "SELECT user_id FROM authenticators WHERE user_id=? AND pending_until IS NULL",
+            user.id,
+          ),
+          "Enable an authenticator in Profile before using staff tools",
+        );
+      }
       if (method === "post") await expire(db);
       if (
         process.env.NODE_ENV === "production" &&

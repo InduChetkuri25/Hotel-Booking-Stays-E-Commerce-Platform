@@ -109,6 +109,13 @@ export function auth(api) {
       u
         ? {
             ...u,
+            needsMfa:
+              db.production &&
+              u.role !== "CUSTOMER" &&
+              !(await db.one(
+                "SELECT user_id FROM authenticators WHERE user_id=? AND pending_until IS NULL",
+                u.id,
+              )),
             wallet: await wallet(db, u.id),
             likes: (
               await db.query(
@@ -240,6 +247,34 @@ export function auth(api) {
     },
     true,
   );
+  api("post", "/account/sessions/others", async (db, u, req) => {
+    await db.query(
+      "DELETE FROM sessions WHERE user_id=? AND id<>?",
+      u.id,
+      sessionId(req),
+    );
+  });
+  api("get", "/account/export", async (db, u, req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    // Whitelist portable guest fields. Never include credentials, payment data,
+    // host contacts, other travellers or internal moderation notes.
+    return {
+      exportedAt: now(),
+      profile: { name: u.name, email: u.email, role: u.role },
+      trips: await db.query(
+        "SELECT r.id,p.name,p.city,t.name AS room,r.start_day,r.end_day,r.quantity,r.adults,r.children,r.state,r.total,r.policy FROM reservations r JOIN room_types t ON t.id=r.room_id JOIN properties p ON p.id=t.property_id WHERE r.user_id=? ORDER BY r.created",
+        u.id,
+      ),
+      wishlist: await db.query(
+        "SELECT p.name,p.city FROM wishlists w JOIN properties p ON p.id=w.property_id WHERE w.user_id=?",
+        u.id,
+      ),
+      reviews: await db.query(
+        "SELECT v.reservation_id,v.cleanliness,v.service,v.value_rating,v.comment FROM reviews v JOIN reservations r ON r.id=v.reservation_id WHERE r.user_id=?",
+        u.id,
+      ),
+    };
+  });
   api("get", "/account", async (db, u) => ({
     security: await options(db, u),
     invites: await db.query(

@@ -57,6 +57,8 @@ POST the same fields to /holds with expected set to the latest total. Keep the r
 | GET, POST | /threads | List accessible conversations or create with subject, body and optional property ID. Omitting property creates a support ticket |
 | GET, POST | /threads/:id | Read thread, send body or set OPEN or CLOSED status as staff |
 | GET, POST | /account | Read session metadata, invitations, notifications and points. POST action=name with name, logoutAll or delete with password |
+| GET | /account/export | Download your own profile, trips, wishlist and reviews as JSON |
+| POST | /account/sessions/others | Revoke all of your sessions except this one |
 | POST | /owner | Enable hosting on a customer account |
 | POST | /invites | owner ID and boolean accept |
 
@@ -77,3 +79,8 @@ Socket.IO sends an inbox event after committed thread changes. Refetch the autho
 | POST | /manage/team | Verified customer email or email and remove=true |
 | POST | /admin/properties/:id | status=APPROVED or SUSPENDED |
 | POST | /admin/users/:id | Toggle access and invalidate sessions |
+
+
+## Property review
+
+Submit local_id and couples as Unknown, Accepted or Not accepted. Use view_name for a room view and reference for the private evidence file identifier. Approval of non-demo properties in production requires reviewed=true, an evidence reference and a property image, along with existing room checks. The public response contains dated terms only after review. Search accepts localId=Accepted, couples=Accepted and view. Unknown entries do not qualify. The production server refuses quotes against expired property reviews. Production staff must verify email and enable an authenticator.

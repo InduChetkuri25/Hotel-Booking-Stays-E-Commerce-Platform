@@ -456,3 +456,73 @@ test("authenticator enrollment survives restart and blocks replay, including bac
   assert.equal((await a("/auth/login", input)).ok, true);
   await a("/auth/google/start", {}, 403);
 });
+test("account exports are scoped to the traveller and other sessions can be revoked", async () => {
+  const current = client(),
+    other = client();
+  await other("/account/export", undefined, 401);
+  const login = await register(current, "personal");
+  await other("/auth/login", login);
+  const copy = await current("/account/export");
+  assert.deepEqual(copy.profile, {
+    email: login.email,
+    name: "personal",
+    role: "CUSTOMER",
+  });
+  assert.deepEqual(copy.trips, []);
+  assert.deepEqual(copy.reviews, []);
+  assert.deepEqual(copy.wishlist, []);
+  assert.ok(!JSON.stringify(copy).includes(password));
+  await current("/account/sessions/others", {});
+  assert.equal(await other("/me"), null);
+  assert.equal((await current("/me")).email, login.email);
+  const userData = await customer("/account/export");
+  assert.ok(userData.trips.length >= 1);
+  assert.ok(userData.reviews.length >= 1);
+});
+test("reviewed terms gate production search and quotes, and staff need MFA", async () => {
+  const approve = "/admin/properties/" + key;
+  const path = "/properties/" + key + "?" + new URLSearchParams(dates);
+  await admin(approve, { status: "APPROVED", reviewed: true }, 409);
+  await host("/manage/properties", {
+    ...property,
+    id: key,
+    local_id: "Accepted",
+    couples: "Unknown",
+    view_name: "Mountain",
+    reference: "review-001",
+  });
+  await customer(path, undefined, 404);
+  await admin(approve, { status: "APPROVED", reviewed: true });
+  const listing = await customer(path);
+  assert.equal(listing.terms.local_id, "Accepted");
+  assert.equal(listing.terms.reference, undefined);
+  assert.ok(!JSON.stringify(listing).includes("review-001"));
+  const search = "/search?" + new URLSearchParams(dates);
+  assert.equal(
+    (await customer(search + "&city=पुणे&localId=Accepted&view=Mountain")).count,
+    1,
+  );
+  assert.equal((await customer(search + "&couples=Accepted")).count, 0);
+  await stop();
+  env.NODE_ENV = "production";
+  await start();
+  try {
+    assert.ok((await host("/me")).needsMfa);
+    await host("/manage", undefined, 403);
+    assert.equal((await customer(search)).count, 1);
+    await customer("/quote", { ...dates, room });
+    const sql = "UPDATE listing_checks SET reviewed='2000-01-01'";
+    if (postgres) await postgres.query(sql);
+    else {
+      const db = new DatabaseSync(dir + "/stay.db");
+      db.exec(sql);
+      db.close();
+    }
+    assert.equal((await customer(search)).count, 0);
+    await customer(path, undefined, 404);
+    await customer("/quote", { ...dates, room }, 404);
+  } finally {
+    await stop();
+    env.NODE_ENV = "test";
+  }
+});
